@@ -3,79 +3,102 @@ import { fail, asInt, asText } from '../../shared/validate.js';
 import * as repo from './repo.js';
 import * as roomsRepo from '../rooms/repo.js';
 
-// ═══════════════════════════════════════════════════════════════════
-// ЭТО ТВОЙ ГЛАВНЫЙ ФАЙЛ ПРАКТИКИ (день 4). routes и repo готовы.
-// Правила: только throw new AppError(...), никаких req/res здесь.
-// Даты - строки 'YYYY-MM-DD' (локальная таймзона сервера).
-// Сегодня: const today = new Date(); формат собирай через getFullYear/
-// getMonth+1/getDate с padStart(2,'0') - toISOString даст UTC, не бери его.
-// Строки 'YYYY-MM-DD' сравниваются лексикографически как даты.
-// ═══════════════════════════════════════════════════════════════════
+// Хелперы работы с датами
+const pad = (n) => String(n).padStart(2, '0');
+const fmtDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-// ─── TODO(день 4): getSlots ────────────────────────────────────────
-// GET /api/rooms/:id/slots?date= -> массив РОВНО из 12 элементов.
-// Шаги:
-//   1. date обязательна, формат /^\d{4}-\d{2}-\d{2}$/ и реальная дата -> иначе 400.
-//   2. Окно: today ≤ date ≤ today+14 -> иначе 400.
-//   3. Комната существует и isActive -> иначе 404 (roomsRepo.findById).
-//   4. const active = await repo.findActiveByRoomDate(roomId, date);
-//   5. Собери цикл for (let h = 8; h <= 19; h++):
-//      { slot: h,
-//        label: `${String(h).padStart(2,'0')}:00-${String(h+1).padStart(2,'0')}:00`,
-//        status: занят ? 'busy' : 'free',
-//        isMine: занят && запись.userId === user.id }
-//      (тире в label - короткое "-", как в контракте!)
+// Проверка формата YYYY-MM-DD + что дата реальная
+const validDate = (s) => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+};
+
+// Границы окна бронирования
+const windowStrs = () => {
+  const now = new Date();
+  const max = new Date(now);
+  max.setDate(max.getDate() + 14);
+  return { todayStr: fmtDate(now), maxStr: fmtDate(max) };
+};
+
+// GET /api/rooms/:id/slots?date=
 export async function getSlots(roomId, date, user) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'getSlots не реализован (день 4)');
+  if (!validDate(date)) fail('Некорректный формат даты (YYYY-MM-DD)');
+  const { todayStr, maxStr } = windowStrs();
+  if (date < todayStr || date > maxStr) fail('Дата вне окна бронирования (сегодня + 14 дней)');
+
+  const room = await roomsRepo.findById(roomId);
+  if (!room || !room.isActive) throw new AppError(404, 'NOT_FOUND', 'Комната не найдена');
+
+  const active = await repo.findActiveByRoomDate(roomId, date);
+  const bySlot = Object.fromEntries(active.map((a) => [a.slot, a]));
+
+  const slots = [];
+  for (let h = 8; h <= 19; h++) {
+    const rec = bySlot[h];
+    slots.push({
+      slot: h,
+      label: `${pad(h)}:00-${pad(h + 1)}:00`,
+      status: rec ? 'busy' : 'free',
+      isMine: rec ? rec.userId === user.id : false,
+    });
+  }
+  return slots;
 }
 
-// ─── TODO(день 4): create ──────────────────────────────────────────
-// POST /api/bookings {roomId, date, slot, purpose} -> 201 (объект брони).
-// Цепочка проверок (порядок важен для тестов):
-//   1. roomId = asInt(body.roomId, 'roomId', {min:1});
-//      date - формат+окно как в getSlots -> 400;
-//      slot = asInt(body.slot, 'slot', {min:8, max:19});
-//      purpose - необязательный, asText(..., {min:0, max:200}).
-//   2. Если date === сегодня и slot <= new Date().getHours() -> 400
-//      "Слот уже начался или прошёл".
-//   3. Комната существует и активна -> иначе 404.
-//   4. repo.existsActive(...) -> если занят, 409 SLOT_TAKEN (понятная ошибка).
-//   5. INSERT - обязательно в try/catch: гонка двух запросов проходит
-//      шаг 4 одновременно, гарантия - уникальный индекс в БД:
-//        try { return await repo.insert({ userId: user.id, roomId, date, slot, purpose }); }
-//        catch (err) {
-//          if (err.code === '23505') throw new AppError(409, 'SLOT_TAKEN', 'Слот уже занят');
-//          throw err;
-//        }
+// POST /api/bookings
 export async function create(user, body) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'create не реализован (день 4)');
+  const roomId = asInt(body.roomId, 'roomId', { min: 1 });
+  if (!validDate(body.date)) fail('Некорректный формат даты (YYYY-MM-DD)');
+  const date = body.date;
+  const { todayStr, maxStr } = windowStrs();
+  if (date < todayStr || date > maxStr) fail('Дата вне окна бронирования (сегодня + 14 дней)');
+  const slot = asInt(body.slot, 'slot', { min: 8, max: 19 });
+  const purpose = body.purpose === undefined ? '' : asText(body.purpose, 'purpose', { min: 0, max: 200 });
+
+  if (date === todayStr && slot <= new Date().getHours()) fail('Слот уже начался или прошёл');
+
+  const room = await roomsRepo.findById(roomId);
+  if (!room || !room.isActive) throw new AppError(404, 'NOT_FOUND', 'Комната не найдена');
+
+  if (await repo.existsActive(roomId, date, slot)) {
+    throw new AppError(409, 'SLOT_TAKEN', 'Слот уже занят');
+  }
+
+  try {
+    return await repo.insert({ userId: user.id, roomId, date, slot, purpose });
+  } catch (err) {
+    if (err.code === '23505') throw new AppError(409, 'SLOT_TAKEN', 'Слот уже занят');
+    throw err;
+  }
 }
 
-// ─── TODO(день 4): listMy ──────────────────────────────────────────
-// GET /api/bookings/my?status= -> массив моих броней (с roomName).
-// status необязателен; если пришёл - только 'active'|'cancelled', иначе 400.
-// return repo.findByUser(user.id, status);
+// GET /api/bookings/my?status=
 export async function listMy(user, status) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'listMy не реализован (день 4)');
+  if (status && !['active', 'cancelled'].includes(status)) {
+    fail("status должен быть 'active' или 'cancelled'");
+  }
+  return repo.findByUser(user.id, status || null);
 }
 
-// ─── TODO(день 4): cancel ──────────────────────────────────────────
-// POST /api/bookings/:id/cancel -> объект брони со status='cancelled'.
-//   1. id целое -> 400; repo.findById -> нет -> 404.
-//   2. Уже cancelled -> 400 VALIDATION "Бронь уже отменена".
-//   3. ПРОВЕРКА ВЛАДЕЛЬЦА (ПК 5.3!):
-//      booking.userId !== user.id && user.role !== 'admin' -> 403 FORBIDDEN.
-//   4. return repo.setStatus(id, 'cancelled');
-// Отмена - это статус, НЕ DELETE: история сохраняется, слот освобождается
-// (частичный уникальный индекс допускает новую активную бронь).
+// POST /api/bookings/:id/cancel
 export async function cancel(user, id) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'cancel не реализован (день 4)');
+  if (!Number.isInteger(id)) fail('Некорректный id брони');
+  const booking = await repo.findById(id);
+  if (!booking) throw new AppError(404, 'NOT_FOUND', 'Бронь не найдена');
+  if (booking.status === 'cancelled') fail('Бронь уже отменена');
+  if (booking.userId !== user.id && user.role !== 'admin') {
+    throw new AppError(403, 'FORBIDDEN', 'Отменить может только владелец или админ');
+  }
+  return repo.setStatus(id, 'cancelled');
 }
 
-// ─── TODO(день 4): listAll (админ) ─────────────────────────────────
-// GET /api/bookings?date=&roomId= -> все брони с userName/roomName.
-// Фильтры опциональны: date - формат как выше; roomId - asInt({min:1}).
-// return repo.findAllWithNames({ date, roomId });
+// GET /api/bookings?date=&roomId= (админ)
 export async function listAll(filters) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'listAll не реализован (день 4)');
+  const { date, roomId } = filters;
+  if (date && !validDate(date)) fail('Некорректный формат даты (YYYY-MM-DD)');
+  const parsedRoomId = roomId ? asInt(roomId, 'roomId', { min: 1 }) : undefined;
+  return repo.findAllWithNames({ date: date || undefined, roomId: parsedRoomId });
 }
