@@ -1,29 +1,31 @@
-// ═══════════════════════════════════════════════════════════════════
-// TODO(день 2): НАСТРОЙ MULTER ДЛЯ ЗАГРУЗКИ ФОТО КОМНАТ
-// Сейчас заглушка: multipart-тело не разбирается, req.file = undefined,
-// поэтому тесты "фото" в stage1 красные.
-//
-// Шаги:
-//   1. import multer from 'multer';
-//      import { randomUUID } from 'node:crypto';
-//      import path from 'node:path';
-//      import { config } from '../config.js';
-//      import { AppError } from '../errors.js';
-//   2. storage = multer.diskStorage({
-//        destination: (req, file, cb) => cb(null, config.uploadDir),
-//        filename: имя генерируем САМИ (клиентскому не доверяем!):
-//          randomUUID() + расширение из file.mimetype по карте:
-//          { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }
-//      });
-//   3. fileFilter: если mimetype не в карте ->
-//        cb(new AppError(400, 'VALIDATION', 'Недопустимый тип файла'));
-//      иначе cb(null, true).
-//   4. limits: { fileSize: config.maxPhotoMb * 1024 * 1024 }.
-//   5. const upload = multer({ storage, fileFilter, limits });
-//      export const uploadRoomPhoto = upload.single('photo');
-// Лимит размера multer бросает MulterError - errorHandler уже умеет
-// превращать его в 400 (смотри errors.js).
-// ═══════════════════════════════════════════════════════════════════
-export const uploadRoomPhoto = (req, res, next) => {
-  next(); // <- заглушка: ничего не парсим (день 2)
+import multer from 'multer';
+import { randomUUID } from 'node:crypto';
+import { config } from '../config.js';
+import { AppError } from '../errors.js';
+
+const EXT_BY_MIME = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
 };
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, config.uploadDir),
+  filename: (req, file, cb) =>
+    cb(null, randomUUID() + (EXT_BY_MIME[file.mimetype] ?? '.bin')),
+});
+
+const fileFilter = (req, file, cb) => {
+  if (!EXT_BY_MIME[file.mimetype]) {
+    return cb(new AppError(400, 'VALIDATION', 'Недопустимый тип файла'));
+  }
+  cb(null, true);
+};
+
+const upload = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: config.maxPhotoMb * 1024 * 1024 },
+});
+
+export const uploadRoomPhoto = upload.single('photo');

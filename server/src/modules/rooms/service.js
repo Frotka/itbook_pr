@@ -56,5 +56,9 @@ export async function remove(id) {
 //   5. return { photoUrl };
 // ═══════════════════════════════════════════════════════════════════
 export async function addPhoto(id, file) {
-  throw new AppError(501, 'NOT_IMPLEMENTED', 'Загрузка фото не реализована (день 2)');
+  await getById(id); // 404, если комнаты нет или она неактивна
+  if (!file) fail('Файл не передан (поле photo)'); // 400
+  const photoUrl = `/uploads/${file.filename}`;
+  await repo.updatePhoto(id, photoUrl);
+  return { photoUrl };
 }
