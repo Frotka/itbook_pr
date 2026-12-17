@@ -1,4 +1,145 @@
-/* ITBook: скелет НАМЕРЕННО без стилей.
-   Вся дизайн-концепция, CSS и состояния оформления - работа недели 2
-   (ПМ.08, ПК 8.1/8.3, дни 3-4). Семантические className в разметке -
-   крючки для твоих стилей. */
+:root {
+  --color-primary: #003a70;       
+  --color-primary-dark: #00264d;
+  --color-accent: #f5a623;        
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-text: #1a1d21;
+  --color-muted: #6b7280;
+  --color-border: #d7dde5;
+
+  --color-free: #1f9d55;          
+  --color-busy: #d64545;           
+  --color-mine: #003a70;          
+
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --radius: 10px;
+  --shadow: 0 2px 8px rgba(0, 42, 77, 0.12);
+  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--color-text);
+  background: var(--color-bg);
+  line-height: 1.5;
+}
+
+h1 { color: var(--color-primary); margin: 0 0 var(--space-3); }
+
+a { color: var(--color-primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-primary);
+  color: #fff;
+  transition: background .15s ease, transform .05s ease;
+}
+button:hover { background: var(--color-primary-dark); }
+button:active { transform: translateY(1px); }
+button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+input, select {
+  font: inherit;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+header {
+  background: var(--color-primary);
+  color: #fff;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+header h1, header .brand { color: #fff; margin: 0; font-size: 1.4rem; }
+header nav { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+header nav a { color: #cfe0ff; }
+header nav a:hover { color: #fff; }
+header button { background: var(--color-accent); color: var(--color-primary-dark); }
+header button:hover { background: #ffc14d; }
+
+main { padding: var(--space-4); max-width: 1100px; margin: 0 auto; }
+
+/* ── Каталог аудиторий: карточки вместо голого списка ── */
+.rooms {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+.rooms__item {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.rooms__item a { font-weight: 600; font-size: 1.1rem; }
+.rooms__photo {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: var(--radius);
+  margin-top: var(--space-2);
+}
+
+/* ── Сетка слотов: таблица со статусами ── */
+.slots {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.slots th, .slots td {
+  padding: var(--space-2) var(--space-3);
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+.slots th { background: var(--color-primary); color: #fff; }
+.slots__row--free td { background: rgba(31, 157, 85, 0.06); }
+.slots__row--busy td { background: rgba(214, 69, 69, 0.06); color: var(--color-muted); }
+.slots__row--busy button { display: none; } /* занятый слот не бронируем */
+
+/* ── Сообщения состояний ── */
+[role="alert"] {
+  color: var(--color-busy);
+  background: rgba(214, 69, 69, 0.1);
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--color-busy);
+  border-radius: var(--radius);
+}
+[role="status"] {
+  color: var(--color-free);
+  background: rgba(31, 157, 85, 0.1);
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--color-free);
+  border-radius: var(--radius);
+}
+
+/* ── Адаптив ── */
+@media (max-width: 600px) {
+  .rooms { grid-template-columns: 1fr; }
+  header { flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+}
