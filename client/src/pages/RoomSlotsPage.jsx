@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../store/auth.js';
+import { FloorPlan } from '../components/FloorPlan.jsx';
 
 const todayStr = () => {
   const d = new Date();
@@ -51,6 +52,7 @@ export function RoomSlotsPage() {
       </label>
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
+      <FloorPlan activeId={Number(id)} />
       <table className="slots">
         <thead>
           <tr><th>Слот</th><th>Время</th><th>Статус</th><th></th></tr>
