@@ -187,3 +187,17 @@ form {
   box-shadow: var(--shadow);
 }
 form label { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 500; }
+
+.header__logo { border-radius: 6px; flex-shrink: 0; }
+.sidebar a { display: flex; align-items: center; }
+.sidebar svg { color: var(--color-primary); }
+.sidebar a.active svg, .sidebar a:hover svg { color: var(--color-accent); }
+
+.floorplan {
+  width: 100%; max-width: 340px; height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  margin-bottom: var(--space-3);
+}
+.floorplan text { font-family: var(--font-sans); }
