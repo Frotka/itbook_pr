@@ -17,6 +17,7 @@ export function RoomSlotsPage() {
   const [slots, setSlots] = useState([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(null);
 
   const load = useCallback(() => {
     setError('');
@@ -28,20 +29,23 @@ export function RoomSlotsPage() {
   useEffect(() => { load(); }, [load]);
 
   async function book(slot) {
-    setMessage('');
-    setError('');
-    try {
-      await api('/api/bookings', {
-        method: 'POST',
-        token,
-        body: { roomId: Number(id), date, slot },
-      });
-      setMessage(`Слот ${slot} забронирован`);
-      load();
-    } catch (e) {
-      setError(e.message);
-    }
+  setMessage('');
+  setError('');
+  setPending(slot);
+  try {
+    await api('/api/bookings', {
+      method: 'POST',
+      token,
+      body: { roomId: Number(id), date, slot },
+    });
+    setMessage(`Слот ${slot} забронирован`);
+    load();
+  } catch (e) {
+    setError(e.message);
+  } finally {
+    setPending(null);
   }
+}
 
   return (
     <section>
@@ -59,11 +63,23 @@ export function RoomSlotsPage() {
         </thead>
         <tbody>
           {slots.map((s) => (
-            <tr key={s.slot} className={s.status === 'busy' ? 'slots__row--busy' : 'slots__row--free'}>
+            <tr
+              key={s.slot}
+              className={
+                s.status === 'busy'
+                  ? (s.isMine ? 'slots__row--mine' : 'slots__row--busy')
+                  : 'slots__row--free'
+              }>
               <td>{s.slot}</td>
               <td>{s.label}</td>
               <td>{s.status === 'busy' ? (s.isMine ? 'занят (моя)' : 'занят') : 'свободен'}</td>
-              <td>{s.status === 'free' && <button onClick={() => book(s.slot)}>Забронировать</button>}</td>
+              <td>
+                {s.status === 'free' && (
+                  <button onClick={() => book(s.slot)} disabled={pending !== null}>
+                    {pending === s.slot ? '…' : 'Забронировать'}
+                  </button>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
